@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">안부 (부모님)</string>
+    <string name="channel_monitor">안부 확인</string>
+</resources>
