@@ -52,9 +52,12 @@ jobs:
           fi
           # 붙여넣을 때 섞인 줄바꿈(\r 포함)과 공백을 지우고 디코딩해요.
           printf '%s' "$ANBU_KEYSTORE_BASE64" | tr -d ' \r\n\t' > "$RUNNER_TEMP/anbu.b64"
-          if ! base64 -d "$RUNNER_TEMP/anbu.b64" > "$RUNNER_TEMP/anbu.jks"; then
-            LEN=$(wc -c < "$RUNNER_TEMP/anbu.b64")
-            BAD=$(tr -d 'A-Za-z0-9+/=' < "$RUNNER_TEMP/anbu.b64" | wc -c)
+          LEN=$(wc -c < "$RUNNER_TEMP/anbu.b64")
+          BAD=$(tr -d 'A-Za-z0-9+/=' < "$RUNNER_TEMP/anbu.b64" | wc -c)
+          echo "서명 키 값: 길이 ${LEN}자, base64 가 아닌 글자 ${BAD}개"
+          # base64 가 아닌 글자가 섞였으면 그 글자를 빼고 읽어요. 맞는 키인지는 아래 keytool 이 확인해요.
+          if ! base64 -d "$RUNNER_TEMP/anbu.b64" > "$RUNNER_TEMP/anbu.jks" 2>/dev/null \
+             && ! base64 -di "$RUNNER_TEMP/anbu.b64" > "$RUNNER_TEMP/anbu.jks"; then
             echo "::error::ANBU_KEYSTORE_BASE64 값이 base64 가 아니에요. 길이 ${LEN}자(4의 배수여야 해요), base64 가 아닌 글자 ${BAD}개. anbu.jks 를 base64 로 바꾼 내용 전체를 다시 넣어 주세요."
             exit 1
           fi
