@@ -44,12 +44,23 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           ANBU_KEYSTORE_BASE64: ${{ secrets.ANBU_KEYSTORE_BASE64 }}
+          ANBU_KEYSTORE_PASSWORD: ${{ secrets.ANBU_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$ANBU_KEYSTORE_BASE64" ]; then
             echo "::error::ANBU_KEYSTORE_BASE64 secret 이 없어요. README 의 서명 키 만들기를 보세요."
             exit 1
           fi
-          echo "$ANBU_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/anbu.jks"
+          # 붙여넣을 때 섞인 줄바꿈(\r 포함)과 공백을 지우고 디코딩해요.
+          printf '%s' "$ANBU_KEYSTORE_BASE64" | tr -d ' \r\n\t' > "$RUNNER_TEMP/anbu.b64"
+          if ! base64 -d "$RUNNER_TEMP/anbu.b64" > "$RUNNER_TEMP/anbu.jks"; then
+            echo "::error::ANBU_KEYSTORE_BASE64 값이 base64 가 아니에요 (공백 제거 후 길이 $(wc -c < "$RUNNER_TEMP/anbu.b64")자). anbu.jks 를 base64 로 바꾼 내용 전체를 다시 넣어 주세요."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/anbu.b64"
+          if ! keytool -list -keystore "$RUNNER_TEMP/anbu.jks" -storepass "$ANBU_KEYSTORE_PASSWORD" > /dev/null 2>&1; then
+            echo "::error::키스토어를 열 수 없어요. ANBU_KEYSTORE_BASE64 또는 ANBU_KEYSTORE_PASSWORD 를 확인해 주세요."
+            exit 1
+          fi
           echo "ANBU_KEYSTORE_PATH=$RUNNER_TEMP/anbu.jks" >> "$GITHUB_ENV"
 
       - name: Release build
@@ -60,6 +71,10 @@ jobs:
           ANBU_KEY_PASSWORD: ${{ secrets.ANBU_KEY_PASSWORD }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "$VERSION" = "0.0.0" ]; then
+            echo "::error::태그 이름은 v0.1.0 처럼 v숫자.숫자.숫자 여야 하고 v0.0.0 은 안 돼요. 지금 태그: $GITHUB_REF_NAME"
+            exit 1
+          fi
           ./gradlew --no-daemon :core:test assembleRelease -PappVersion="$VERSION" -PgithubRepo=${{ github.repository }}
           mkdir -p dist
           cp parent-app/build/outputs/apk/release/parent-app-release.apk dist/anbu-parent.apk
