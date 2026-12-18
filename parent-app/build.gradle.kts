@@ -18,7 +18,7 @@ val appVersionCode = appVersion.split(".").map { it.toIntOrNull() ?: 0 }
 
 android {
     namespace = "kr.sunb.anbu.parent"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "kr.sunb.anbu.parent"
